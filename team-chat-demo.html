@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TeamWork-LaneKeeper · 聊天功能演示</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f2f5fa; color: #18243a; font: 16px/1.6 system-ui, sans-serif; }
+    main { max-width: 740px; margin: auto; padding: 2rem 1rem; }
+    h1 { line-height: 1.2; margin-bottom: .5rem; }
+    .panel { background: white; border: 1px solid #d5deeb; border-radius: 16px; padding: 1.25rem; margin: 1.2rem 0; }
+    .muted { color: #52647c; font-size: .92rem; }
+    .controls { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; }
+    button, input { font: inherit; border: 1px solid #aebed4; border-radius: 8px; padding: .5rem .75rem; }
+    button { background: #eaf0fc; color: #20448b; cursor: pointer; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #5279cb; outline-offset: 2px; }
+    .chat { min-height: 170px; max-height: 310px; overflow: auto; padding: .75rem; background: #f5f7fb; border-radius: 10px; }
+    .message { width: fit-content; max-width: 90%; background: white; border: 1px solid #dbe3ef; border-radius: 10px; padding: .5rem .8rem; margin: .5rem 0; overflow-wrap: anywhere; }
+    .mine { margin-left: auto; background: #e1edff; }
+    form { display: flex; gap: .5rem; margin-top: .8rem; }
+    input { min-width: 0; flex: 1; }
+    #status { min-height: 1.6em; }
+    a { color: #2453ad; }
+  </style>
+</head>
+<body>
+<main>
+  <p class="muted">TeamWork-LaneKeeper · 功能 walkthrough</p>
+  <h1>聊天功能模拟演示</h1>
+  <p>用示例消息了解消息同步、发送重试、草稿保留和历史分页。此页面为独立模拟，未连接团队项目服务。</p>
+  <section class="panel" aria-label="聊天模拟">
+    <h2>项目讨论</h2>
+    <button id="history" type="button">加载更早消息</button>
+    <div id="chat" class="chat" aria-label="消息列表"></div>
+    <form id="compose">
+      <input id="draft" aria-label="消息草稿" placeholder="输入一条消息" maxlength="300" required>
+      <button type="submit">发送</button>
+    </form>
+    <div class="controls">
+      <button id="incoming" type="button">模拟收到消息</button>
+      <button id="switch" type="button">切换讨论</button>
+      <button id="retry" type="button">模拟发送失败并重试</button>
+      <button id="reset" type="button">重置演示</button>
+    </div>
+    <p id="status" class="muted" role="status" aria-live="polite"></p>
+  </section>
+  <section class="panel">
+    <h2>体验步骤</h2>
+    <ol>
+      <li>点击“模拟收到消息”，观察消息列表更新。</li>
+      <li>输入草稿后切换讨论，再切回来查看草稿。</li>
+      <li>点击“模拟发送失败并重试”，观察发送状态。</li>
+      <li>加载更早消息，查看历史记录。</li>
+    </ol>
+    <p class="muted">本演示由独立页面模拟功能。团队项目实际实现见
+      <a href="https://github.com/windymaker/TeamWork-LaneKeeper">项目源码</a>和
+      <a href="https://github.com/windymaker/TeamWork-LaneKeeper/pull/1">贡献 PR</a>。</p>
+  </section>
+</main>
+<script>
+const element = id => document.getElementById(id);
+const chat = element('chat');
+const draft = element('draft');
+let room, rooms, loaded, timer;
+function reset() {
+  clearTimeout(timer);
+  room = 0;
+  loaded = [false, false];
+  rooms = [
+    { draft: '', messages: [{ name: '组员', text: '今天我们一起完善项目页面。' }] },
+    { draft: '', messages: [{ name: '组员', text: '这里是第二个讨论。' }] }
+  ];
+  draft.value = '';
+  element('status').textContent = '演示已重置。';
+  render();
+}
+function render() {
+  chat.replaceChildren();
+  for (const message of rooms[room].messages) {
+    const item = document.createElement('div');
+    item.className = 'message' + (message.name === '我' ? ' mine' : '');
+    item.textContent = message.name + ' · ' + message.text;
+    chat.appendChild(item);
+  }
+  element('history').disabled = loaded[room];
+  element('switch').textContent = room === 0 ? '切换到第二个讨论' : '返回项目讨论';
+  chat.scrollTop = chat.scrollHeight;
+}
+draft.addEventListener('input', () => { rooms[room].draft = draft.value; });
+element('compose').addEventListener('submit', event => {
+  event.preventDefault();
+  const text = draft.value.trim();
+  if (!text) return;
+  rooms[room].messages.push({ name: '我', text });
+  rooms[room].draft = '';
+  draft.value = '';
+  element('status').textContent = '消息已发送。';
+  render();
+});
+element('incoming').onclick = () => {
+  rooms[room].messages.push({ name: '组员', text: '我已更新讨论内容。' });
+  element('status').textContent = '新消息已同步到列表。';
+  render();
+};
+element('switch').onclick = () => {
+  room = 1 - room;
+  draft.value = rooms[room].draft;
+  element('status').textContent = '已切换讨论，草稿已保留。';
+  render();
+};
+element('history').onclick = () => {
+  if (loaded[room]) return;
+  loaded[room] = true;
+  rooms[room].messages.unshift({ name: '组员', text: '较早的讨论记录。' });
+  element('status').textContent = '历史消息已加载。';
+  render();
+  chat.scrollTop = 0;
+};
+element('retry').onclick = () => {
+  clearTimeout(timer);
+  const target = room;
+  element('status').textContent = '模拟发送失败，正在重试…';
+  timer = setTimeout(() => {
+    rooms[target].messages.push({ name: '我', text: '重试后发送成功的示例消息。' });
+    element('status').textContent = '重试成功。';
+    render();
+  }, 900);
+};
+element('reset').onclick = reset;
+reset();
+</script>
+</body>
+</html>
